@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -121,6 +122,17 @@ export class SelectionProcessController {
   @ApiResponse({ status: 200, type: [MySlotResponseDto] })
   getMySlots(@Req() req: AuthRequest): Promise<MySlotResponse[]> {
     return this.service.getSlots(req.jwtData.sub, req.user.role);
+  }
+
+  @Delete('interviews/slots/:slotId')
+  @HttpCode(204)
+  @RoutePolicy({ access: ANY_AUTH })
+  @ApiResponse({ status: 204 })
+  deleteInterviewSlot(
+    @Param('slotId') slotId: string,
+    @Req() req: AuthRequest,
+  ): Promise<void> {
+    return this.service.deleteInterviewSlot(slotId, req.jwtData.sub);
   }
 
   @Post('interviews/send-link')

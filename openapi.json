@@ -2763,6 +2763,35 @@
         ]
       }
     },
+    "/selection-process/interviews/slots/{slotId}": {
+      "delete": {
+        "operationId": "SelectionProcessController_deleteInterviewSlot",
+        "parameters": [
+          {
+            "name": "slotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "SelectionProcess"
+        ],
+        "description": "Requer autenticação.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/selection-process/interviews/send-link": {
       "post": {
         "operationId": "SelectionProcessController_sendInterviewLinks",
