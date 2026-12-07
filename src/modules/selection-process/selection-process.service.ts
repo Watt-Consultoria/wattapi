@@ -726,6 +726,47 @@ export class SelectionProcessService {
     return results.map((r) => this.toInterviewSlotResponse(r));
   }
 
+  async deleteInterviewSlot(
+    slotId: string,
+    consultantId: string,
+  ): Promise<void> {
+    const UUID_REGEX =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_REGEX.test(slotId)) {
+      throw new NotFoundException(`Slot ${slotId} not found`);
+    }
+
+    const { rows } = await this.db.query<InterviewSlotRow>(
+      `SELECT * FROM psel_interview_slots WHERE id = $1`,
+      [slotId],
+    );
+    if (rows.length === 0) {
+      throw new NotFoundException(`Slot ${slotId} not found`);
+    }
+
+    const slot = rows[0];
+    if (slot.consultant_id !== consultantId) {
+      throw new ForbiddenException('You can only remove your own slots');
+    }
+    if (slot.booking_id !== null) {
+      throw new ConflictException(
+        'Slot already has an interview scheduled and cannot be removed',
+      );
+    }
+
+    // booking_id IS NULL guard avoids racing with a candidate booking it
+    const { rowCount } = await this.db.query(
+      `DELETE FROM psel_interview_slots
+       WHERE id = $1 AND consultant_id = $2 AND booking_id IS NULL`,
+      [slotId, consultantId],
+    );
+    if (!rowCount) {
+      throw new ConflictException(
+        'Slot already has an interview scheduled and cannot be removed',
+      );
+    }
+  }
+
   async findAvailableTimeSlots(): Promise<AvailableTimeSlotResponse[]> {
     const process = await this.findActive();
     if (!process) return [];
