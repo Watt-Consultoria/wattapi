@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -77,6 +78,8 @@ function isUniqueViolation(err: unknown): boolean {
 
 @Injectable()
 export class SelectionProcessService {
+  private readonly logger = new Logger(SelectionProcessService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly emailService: EmailService,
@@ -875,10 +878,17 @@ export class SelectionProcessService {
     const startTimeStr = `${pad(brtStartHour)}:00`;
     const endTimeStr = `${pad(brtEndHour)}:00`;
 
+    // Side-effects (emails + notificações) são aguardados antes de responder:
+    // a API roda na Vercel (serverless), que congela a função assim que a
+    // resposta sai — promessas não aguardadas eram cortadas no meio e os
+    // emails nunca chegavam ao Resend. allSettled garante que uma falha aqui
+    // não derruba o agendamento, que já foi gravado.
+    const sideEffects: Promise<unknown>[] = [];
+
     if (candidateRows.length > 0) {
       const candidate = candidateRows[0];
-      this.emailService
-        .send({
+      sideEffects.push(
+        this.emailService.send({
           to: candidate.email,
           ...interviewConfirmationEmail({
             candidateName: candidate.name,
@@ -886,8 +896,8 @@ export class SelectionProcessService {
             interviewStartTime: startTimeStr,
             interviewEndTime: endTimeStr,
           }),
-        })
-        .catch(() => {});
+        }),
+      );
     }
 
     const { rows: consultantRows } = await this.db.query<{
@@ -902,8 +912,8 @@ export class SelectionProcessService {
       candidateRows.length > 0 ? candidateRows[0].name : 'Candidato';
 
     for (const consultant of consultantRows) {
-      this.emailService
-        .send({
+      sideEffects.push(
+        this.emailService.send({
           to: consultant.email,
           ...interviewConsultantEmail({
             consultantName: consultant.name,
@@ -912,21 +922,29 @@ export class SelectionProcessService {
             interviewStartTime: startTimeStr,
             interviewEndTime: endTimeStr,
           }),
-        })
-        .catch(() => {});
+        }),
+      );
 
-      this.db
-        .query(
-          `INSERT INTO notifications (user_id, title, description, origin)
-           VALUES ($1, $2, $3, 'automatic')`,
-          [
-            consultant.id,
-            'Nova entrevista agendada',
-            `${candidateName} agendou uma entrevista com você para ${interviewDate} às ${startTimeStr} (BRT).`,
-          ],
-        )
-        .catch(() => {});
+      sideEffects.push(
+        this.db
+          .query(
+            `INSERT INTO notifications (user_id, title, description, origin)
+             VALUES ($1, $2, $3, 'automatic')`,
+            [
+              consultant.id,
+              'Nova entrevista agendada',
+              `${candidateName} agendou uma entrevista com você para ${interviewDate} às ${startTimeStr} (BRT).`,
+            ],
+          )
+          .catch((err: unknown) => {
+            this.logger.error(
+              `Falha ao criar notificação de entrevista para ${consultant.id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }),
+      );
     }
+
+    await Promise.allSettled(sideEffects);
 
     return this.toInterviewBookingResponse(booking);
   }
