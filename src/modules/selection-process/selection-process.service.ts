@@ -105,12 +105,20 @@ export class SelectionProcessService {
     }
 
     const { rows } = await this.db.query<SelectionProcessRow>(
-      `INSERT INTO selection_processes (title, starts_at, ends_at)
-       VALUES ($1, $2, $3)
+      `INSERT INTO selection_processes (title, starts_at, ends_at, edital_url)
+       VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [dto.title, dto.starts_at, dto.ends_at],
+      [dto.title, dto.starts_at, dto.ends_at, dto.edital_url ?? null],
     );
     return this.toProcessResponse(rows[0]);
+  }
+
+  async getActiveProcess(): Promise<SelectionProcessResponse> {
+    const active = await this.findActive();
+    if (!active) {
+      throw new NotFoundException('No active selection process found');
+    }
+    return this.toProcessResponse(active);
   }
 
   async findAll(): Promise<SelectionProcessResponse[]> {
@@ -168,6 +176,10 @@ export class SelectionProcessService {
     if (dto.ends_at !== undefined) {
       sets.push(`ends_at = $${idx++}`);
       params.push(dto.ends_at);
+    }
+    if (dto.edital_url !== undefined) {
+      sets.push(`edital_url = $${idx++}`);
+      params.push(dto.edital_url);
     }
 
     params.push(processId);
@@ -1326,6 +1338,7 @@ export class SelectionProcessService {
       title: row.title,
       starts_at: row.starts_at.toISOString(),
       ends_at: row.ends_at.toISOString(),
+      edital_url: row.edital_url,
       created_at: row.created_at.toISOString(),
     };
   }

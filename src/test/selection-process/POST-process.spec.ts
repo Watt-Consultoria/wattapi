@@ -111,6 +111,89 @@ describe('POST /selection-process', () => {
 
       expect(response.status).toBe(409);
     });
+
+    test('Creating a process with an edital link', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process Edital',
+        email: `ps.post.assessor.edital.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Com Edital',
+          starts_at: '2031-01-01T00:00:00Z',
+          ends_at: '2031-02-01T00:00:00Z',
+          edital_url: 'https://drive.google.com/file/d/abc123/view',
+        }),
+      });
+      const body = (await response.json()) as { edital_url: string | null };
+
+      expect(response.status).toBe(201);
+      expect(body.edital_url).toBe(
+        'https://drive.google.com/file/d/abc123/view',
+      );
+    });
+
+    test('Creating a process without an edital link returns edital_url null', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process No Edital',
+        email: `ps.post.assessor.noedital.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Sem Edital',
+          starts_at: '2032-01-01T00:00:00Z',
+          ends_at: '2032-02-01T00:00:00Z',
+        }),
+      });
+      const body = (await response.json()) as { edital_url: string | null };
+
+      expect(response.status).toBe(201);
+      expect(body.edital_url).toBeNull();
+    });
+
+    test('Attempting to create a process with a non-http edital link returns 400', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process Bad Edital',
+        email: `ps.post.assessor.badedital.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Edital Inválido',
+          starts_at: '2033-01-01T00:00:00Z',
+          ends_at: '2033-02-01T00:00:00Z',
+          edital_url: 'javascript:alert(1)',
+        }),
+      });
+
+      expect(response.status).toBe(400);
+    });
   });
 
   describe('Authenticated PRESIDENTE', () => {
