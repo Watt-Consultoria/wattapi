@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { SignedUrlCache } from '../../common/storage/signed-url-cache';
 import type { CreateHeroDto, UpdateHeroDto, HeroRow } from './dto/hero.dto';
 import type { HeroResponse } from './dto/hero.response.dto';
 
@@ -22,6 +23,8 @@ interface CandidateUser {
 
 @Injectable()
 export class HeroesService {
+  private readonly signedUrls = new SignedUrlCache(BUCKET);
+
   constructor(private readonly db: DatabaseService) {}
 
   async create(dto: CreateHeroDto): Promise<HeroResponse> {
@@ -170,9 +173,7 @@ export class HeroesService {
   }
 
   private async toResponse(row: JoinRow): Promise<HeroResponse> {
-    const { data } = await this.db.client.storage
-      .from(BUCKET)
-      .createSignedUrl(row.photo_path, 3600);
+    const photoUrl = await this.signedUrls.get(this.db.client, row.photo_path);
 
     return {
       id: row.id,
@@ -183,7 +184,7 @@ export class HeroesService {
       contributions: row.contributions.split(',').map((c) => c.trim()),
       start_year: row.start_year,
       end_year: row.end_year,
-      photo_url: data?.signedUrl ?? '',
+      photo_url: photoUrl,
       created_at: row.created_at.toISOString(),
       updated_at: row.updated_at.toISOString(),
     };

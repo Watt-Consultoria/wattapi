@@ -12,6 +12,7 @@ import { PoolClient } from 'pg';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
 import { EnvService } from '../../config/env.service';
+import { SignedUrlCache } from '../../common/storage/signed-url-cache';
 import { interviewBookingLinkEmail } from '../../common/email/InterviewBookingLinkEmail';
 import { interviewConfirmationEmail } from '../../common/email/InterviewConfirmationEmail';
 import { interviewConsultantEmail } from '../../common/email/InterviewConsultantEmail';
@@ -79,6 +80,7 @@ function isUniqueViolation(err: unknown): boolean {
 @Injectable()
 export class SelectionProcessService {
   private readonly logger = new Logger(SelectionProcessService.name);
+  private readonly signedUrls = new SignedUrlCache(BUCKET);
 
   constructor(
     private readonly db: DatabaseService,
@@ -1312,11 +1314,8 @@ export class SelectionProcessService {
     };
   }
 
-  private async createSignedUrl(path: string): Promise<string> {
-    const { data } = await this.db.client.storage
-      .from(BUCKET)
-      .createSignedUrl(path, 3600);
-    return data?.signedUrl ?? '';
+  private createSignedUrl(path: string): Promise<string> {
+    return this.signedUrls.get(this.db.client, path);
   }
 
   private toProcessResponse(
