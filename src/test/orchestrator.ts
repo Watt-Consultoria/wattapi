@@ -27,7 +27,18 @@ function getDatabaseUrl(): string {
 let pool: Pool | null = null;
 
 function getPool(): Pool {
-  if (!pool) pool = new Pool({ connectionString: getDatabaseUrl() });
+  // Jest gives every test file its own module registry, so each file creates
+  // its own pool and never closes it. With pg's defaults (10 clients, 10s idle
+  // timeout) those leftover pools pile up on fast runners (CI) until Postgres
+  // runs out of connection slots. Keep each pool small and release idle
+  // clients quickly.
+  if (!pool)
+    pool = new Pool({
+      connectionString: getDatabaseUrl(),
+      max: 2,
+      idleTimeoutMillis: 1000,
+      allowExitOnIdle: true,
+    });
   return pool;
 }
 
