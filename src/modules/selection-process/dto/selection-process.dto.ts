@@ -12,11 +12,20 @@ export const CANDIDATE_STATUSES = ['active', 'eliminated', 'approved'] as const;
 const FILE_PATH_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(resume|transcript|photo)\.[a-zA-Z]{2,4}$/;
 
+// Only http(s): the link is rendered as an <a href> on the public application
+// page, so schemes like `javascript:` must be rejected.
+const editalUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .regex(/^https?:\/\//i, 'edital_url must be an http(s) URL');
+
 export const createProcessSchema = z
   .object({
     title: z.string().min(1),
     starts_at: z.string().datetime({ offset: true }),
     ends_at: z.string().datetime({ offset: true }),
+    edital_url: editalUrlSchema.optional(),
   })
   .refine((d) => new Date(d.ends_at) > new Date(d.starts_at), {
     message: 'ends_at must be after starts_at',
@@ -27,6 +36,7 @@ export const createProcessSchema = z
       title: 'Processo Seletivo 2026.1',
       starts_at: '2026-03-01T00:00:00Z',
       ends_at: '2026-04-01T00:00:00Z',
+      edital_url: 'https://drive.google.com/file/d/abc123/view',
     },
   });
 
@@ -37,6 +47,8 @@ export const updateProcessSchema = z
     title: z.string().min(1).optional(),
     starts_at: z.string().datetime({ offset: true }).optional(),
     ends_at: z.string().datetime({ offset: true }).optional(),
+    // null removes the link
+    edital_url: editalUrlSchema.nullable().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, {
     message: 'At least one field must be provided',
@@ -293,6 +305,7 @@ export interface SelectionProcessRow {
   title: string;
   starts_at: Date;
   ends_at: Date;
+  edital_url: string | null;
   created_at: Date;
 }
 

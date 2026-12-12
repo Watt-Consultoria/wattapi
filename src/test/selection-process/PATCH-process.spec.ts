@@ -167,6 +167,68 @@ describe('PATCH /selection-process/:processId', () => {
 
       expect(response.status).toBe(404);
     });
+
+    test('Setting and then removing the edital link', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor PATCH Process Edital',
+        email: `ps.patch.edital.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const process = await createProcess(user.token, {
+        starts_at: '2035-01-01T00:00:00Z',
+        ends_at: '2035-02-01T00:00:00Z',
+      });
+      const patch = (payload: object) =>
+        fetch(`${BASE_URL}/${process.id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+      const setRes = await patch({
+        edital_url: 'https://example.com/edital.pdf',
+      });
+      const setBody = (await setRes.json()) as { edital_url: string | null };
+      expect(setRes.status).toBe(200);
+      expect(setBody.edital_url).toBe('https://example.com/edital.pdf');
+
+      const clearRes = await patch({ edital_url: null });
+      const clearBody = (await clearRes.json()) as {
+        edital_url: string | null;
+      };
+      expect(clearRes.status).toBe(200);
+      expect(clearBody.edital_url).toBeNull();
+    });
+
+    test('Attempting to set a non-http edital link returns 400', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor PATCH Process Bad Edital',
+        email: `ps.patch.badedital.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const process = await createProcess(user.token, {
+        starts_at: '2036-01-01T00:00:00Z',
+        ends_at: '2036-02-01T00:00:00Z',
+      });
+
+      const response = await fetch(`${BASE_URL}/${process.id}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ edital_url: 'javascript:alert(1)' }),
+      });
+
+      expect(response.status).toBe(400);
+    });
   });
 
   describe('Authenticated CONSULTOR', () => {

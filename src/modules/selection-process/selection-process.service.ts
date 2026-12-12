@@ -12,6 +12,7 @@ import { PoolClient } from 'pg';
 import { DatabaseService } from '../../database/database.service';
 import { EmailService } from '../email/email.service';
 import { EnvService } from '../../config/env.service';
+import { SignedUrlCache } from '../../common/storage/signed-url-cache';
 import { interviewBookingLinkEmail } from '../../common/email/InterviewBookingLinkEmail';
 import { interviewConfirmationEmail } from '../../common/email/InterviewConfirmationEmail';
 import { interviewConsultantEmail } from '../../common/email/InterviewConsultantEmail';
@@ -79,6 +80,7 @@ function isUniqueViolation(err: unknown): boolean {
 @Injectable()
 export class SelectionProcessService {
   private readonly logger = new Logger(SelectionProcessService.name);
+  private readonly signedUrls = new SignedUrlCache(BUCKET);
 
   constructor(
     private readonly db: DatabaseService,
@@ -103,12 +105,20 @@ export class SelectionProcessService {
     }
 
     const { rows } = await this.db.query<SelectionProcessRow>(
-      `INSERT INTO selection_processes (title, starts_at, ends_at)
-       VALUES ($1, $2, $3)
+      `INSERT INTO selection_processes (title, starts_at, ends_at, edital_url)
+       VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [dto.title, dto.starts_at, dto.ends_at],
+      [dto.title, dto.starts_at, dto.ends_at, dto.edital_url ?? null],
     );
     return this.toProcessResponse(rows[0]);
+  }
+
+  async getActiveProcess(): Promise<SelectionProcessResponse> {
+    const active = await this.findActive();
+    if (!active) {
+      throw new NotFoundException('No active selection process found');
+    }
+    return this.toProcessResponse(active);
   }
 
   async findAll(): Promise<SelectionProcessResponse[]> {
@@ -166,6 +176,10 @@ export class SelectionProcessService {
     if (dto.ends_at !== undefined) {
       sets.push(`ends_at = $${idx++}`);
       params.push(dto.ends_at);
+    }
+    if (dto.edital_url !== undefined) {
+      sets.push(`edital_url = $${idx++}`);
+      params.push(dto.edital_url);
     }
 
     params.push(processId);
@@ -1312,11 +1326,8 @@ export class SelectionProcessService {
     };
   }
 
-  private async createSignedUrl(path: string): Promise<string> {
-    const { data } = await this.db.client.storage
-      .from(BUCKET)
-      .createSignedUrl(path, 3600);
-    return data?.signedUrl ?? '';
+  private createSignedUrl(path: string): Promise<string> {
+    return this.signedUrls.get(this.db.client, path);
   }
 
   private toProcessResponse(
@@ -1327,6 +1338,7 @@ export class SelectionProcessService {
       title: row.title,
       starts_at: row.starts_at.toISOString(),
       ends_at: row.ends_at.toISOString(),
+      edital_url: row.edital_url,
       created_at: row.created_at.toISOString(),
     };
   }

@@ -333,35 +333,35 @@ describe('GET /routine/summary', () => {
       });
       const consultorUser = await orchestrator.database.seed.createUser({
         username: 'Consultor User',
-        email: `routine.summary.multi.${Date.now()}@watt-test.com`,
+        email: `routine.summary.multi.consultor.${Date.now()}@watt-test.com`,
         password: '',
         role: 'consultor',
         sector: 'comercial',
       });
       const diretorUser = await orchestrator.database.seed.createUser({
         username: 'Diretor User',
-        email: `routine.summary.multi.${Date.now()}@watt-test.com`,
+        email: `routine.summary.multi.diretor.${Date.now()}@watt-test.com`,
         password: '',
         role: 'diretor',
         sector: 'comercial',
       });
       const assessorUser = await orchestrator.database.seed.createUser({
         username: 'Assessor User',
-        email: `routine.summary.multi.${Date.now()}@watt-test.com`,
+        email: `routine.summary.multi.assessor.${Date.now()}@watt-test.com`,
         password: '',
         role: 'assessor',
         sector: 'projetos',
       });
       const presidenteUser = await orchestrator.database.seed.createUser({
         username: 'Presidente User',
-        email: `routine.summary.multi.${Date.now()}@watt-test.com`,
+        email: `routine.summary.multi.presidente.${Date.now()}@watt-test.com`,
         password: '',
         role: 'presidente',
         sector: 'executivo',
       });
       const gerenteUser = await orchestrator.database.seed.createUser({
         username: 'Gerente User',
-        email: `routine.summary.multi.${Date.now()}@watt-test.com`,
+        email: `routine.summary.multi.gerente.${Date.now()}@watt-test.com`,
         password: '',
         role: 'gerente',
         sector: 'projetos',

@@ -104,6 +104,15 @@ export class SelectionProcessController {
     return this.service.findAll();
   }
 
+  // Public: the application page shows the active process's edital link.
+  @Get('active')
+  @RoutePolicy({ access: { mode: 'unauthenticated' } })
+  @ApiResponse({ status: 200, type: SelectionProcessResponseDto })
+  @ApiResponse({ status: 404, description: 'No active selection process' })
+  getActiveProcess(): Promise<SelectionProcessResponse> {
+    return this.service.getActiveProcess();
+  }
+
   // ─── Interviews ───────────────────────────────────────────────────────────
 
   @Post('interviews')
