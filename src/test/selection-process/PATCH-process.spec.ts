@@ -229,6 +229,77 @@ describe('PATCH /selection-process/:processId', () => {
 
       expect(response.status).toBe(400);
     });
+
+    test('Setting and then removing the registration deadline', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor PATCH Process Deadline',
+        email: `ps.patch.deadline.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const process = await createProcess(user.token, {
+        starts_at: '2044-01-01T00:00:00Z',
+        ends_at: '2044-02-01T00:00:00Z',
+      });
+      const patch = (payload: object) =>
+        fetch(`${BASE_URL}/${process.id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+      const setRes = await patch({
+        applications_end_at: '2044-01-10T23:59:59Z',
+      });
+      const setBody = (await setRes.json()) as {
+        applications_end_at: string | null;
+      };
+      expect(setRes.status).toBe(200);
+      expect(setBody.applications_end_at).toBe('2044-01-10T23:59:59.000Z');
+
+      const clearRes = await patch({ applications_end_at: null });
+      const clearBody = (await clearRes.json()) as {
+        applications_end_at: string | null;
+      };
+      expect(clearRes.status).toBe(200);
+      expect(clearBody.applications_end_at).toBeNull();
+    });
+
+    test('Attempting to move ends_at before the registration deadline returns 400', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor PATCH Process Bad Deadline',
+        email: `ps.patch.baddeadline.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const process = await createProcess(user.token, {
+        starts_at: '2045-01-01T00:00:00Z',
+        ends_at: '2045-02-01T00:00:00Z',
+      });
+      const patch = (payload: object) =>
+        fetch(`${BASE_URL}/${process.id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+      const setRes = await patch({
+        applications_end_at: '2045-01-20T00:00:00Z',
+      });
+      expect(setRes.status).toBe(200);
+
+      const response = await patch({ ends_at: '2045-01-10T00:00:00Z' });
+
+      expect(response.status).toBe(400);
+    });
   });
 
   describe('Authenticated CONSULTOR', () => {

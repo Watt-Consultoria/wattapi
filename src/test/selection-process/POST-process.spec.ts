@@ -194,6 +194,98 @@ describe('POST /selection-process', () => {
 
       expect(response.status).toBe(400);
     });
+
+    test('Creating a process with a registration deadline', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process Deadline',
+        email: `ps.post.assessor.deadline.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Com Prazo',
+          starts_at: '2041-01-01T00:00:00Z',
+          ends_at: '2041-02-01T00:00:00Z',
+          applications_end_at: '2041-01-15T23:59:59Z',
+        }),
+      });
+      const body = (await response.json()) as {
+        applications_end_at: string | null;
+        applications_open: boolean;
+      };
+
+      expect(response.status).toBe(201);
+      expect(body.applications_end_at).toBe('2041-01-15T23:59:59.000Z');
+      // The process hasn't started yet
+      expect(body.applications_open).toBe(false);
+    });
+
+    test('Creating a process without a registration deadline returns applications_end_at null', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process No Deadline',
+        email: `ps.post.assessor.nodeadline.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Sem Prazo',
+          starts_at: '2042-01-01T00:00:00Z',
+          ends_at: '2042-02-01T00:00:00Z',
+        }),
+      });
+      const body = (await response.json()) as {
+        applications_end_at: string | null;
+      };
+
+      expect(response.status).toBe(201);
+      expect(body.applications_end_at).toBeNull();
+    });
+
+    test('Attempting to create a process with a registration deadline outside its period returns 400', async () => {
+      const user = await orchestrator.database.seed.createUser({
+        username: 'Assessor POST Process Bad Deadline',
+        email: `ps.post.assessor.baddeadline.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const post = (applications_end_at: string) =>
+        fetch(BASE_URL, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            title: 'PS Prazo Inválido',
+            starts_at: '2043-01-01T00:00:00Z',
+            ends_at: '2043-02-01T00:00:00Z',
+            applications_end_at,
+          }),
+        });
+
+      const afterEnd = await post('2043-03-01T00:00:00Z');
+      const beforeStart = await post('2042-12-01T00:00:00Z');
+
+      expect(afterEnd.status).toBe(400);
+      expect(beforeStart.status).toBe(400);
+    });
   });
 
   describe('Authenticated PRESIDENTE', () => {

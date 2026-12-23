@@ -233,6 +233,10 @@ export class SelectionProcessController {
   @HttpCode(201)
   @RoutePolicy({ access: { mode: 'unauthenticated' } })
   @ApiResponse({ status: 201, type: ApplicationCreatedResponseDto })
+  @ApiResponse({
+    status: 403,
+    description: 'Registration deadline (applications_end_at) has passed',
+  })
   createApplication(
     @Body() body: CreateApplicationDto,
   ): Promise<ApplicationCreatedResponse> {
