@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 export const updateSettingsSchema = z
   .object({
-    min_week_hours: z.number().int().positive().max(98).optional(),
+    // 0 disables the weekly goal (periods when members don't need to log hours)
+    min_week_hours: z.number().int().min(0).max(98).optional(),
     min_availability_hours: z.number().int().min(0).max(98).optional(),
   })
   .meta({

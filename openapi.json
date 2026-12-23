@@ -4939,9 +4939,8 @@
         "properties": {
           "min_week_hours": {
             "type": "integer",
-            "exclusiveMinimum": true,
-            "maximum": 98,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 98
           },
           "min_availability_hours": {
             "type": "integer",
