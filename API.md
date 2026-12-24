@@ -2654,6 +2654,7 @@ Lista os próprios slots do consultor autenticado. Assessores e presidentes veem
     "candidate_name": "João Costa",
     "candidate_email": "joao@example.com",
     "pair_name": "Carlos Mendes",
+    "interview_completed_at": null,
     "created_at": "2026-06-22T10:00:00.000Z"
   }
 ]
@@ -2663,6 +2664,7 @@ Lista os próprios slots do consultor autenticado. Assessores e presidentes veem
 
 - `consultant_name` presente apenas para `assessor` e `presidente`; ausente para outros roles
 - `candidate_name` e `candidate_email` presentes apenas em slots com `booking_id`; `null` caso contrário
+- `interview_completed_at`: quando um entrevistador confirmou que a entrevista foi realizada; `null` se ainda não confirmada ou se o slot está livre
 - `pair_name` presente apenas para consultores comuns (não superusers); contém o nome do outro consultor que compartilha o mesmo booking; `null` se o slot não está agendado ou se não há par
 
 **Resposta 401** — Sem token
@@ -2789,6 +2791,29 @@ Envia o link do Google Meet ao candidato por email e persiste no booking.
 - `403` — Usuário não é consultor do booking
 - `404` — Booking inexistente
 - `409` — Booking já possui `meet_link`
+
+---
+
+#### `PATCH /selection-process/interviews/:bookingId/completion`
+
+Marca a entrevista como realizada, ou desfaz a marcação. O status "realizada" depende apenas desta confirmação, nunca do horário.
+
+**Auth:** Obrigatória — consultor vinculado ao booking (qualquer um da dupla)
+
+**Body**
+
+```json
+{ "completed": true }
+```
+
+**Comportamento:** `true` grava `completed_at` e `completed_by` (se já confirmada, mantém a primeira confirmação); `false` limpa os dois campos.
+
+**Respostas**
+- `200` — Booking atualizado, com `completed_at` e `completed_by`
+- `400` — Body inválido, ou `completed: true` antes do início da entrevista
+- `401` — Sem token
+- `403` — Usuário não é consultor do booking
+- `404` — Booking inexistente
 
 ---
 

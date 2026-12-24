@@ -58,6 +58,8 @@ export const interviewBookingResponseSchema = z
     ends_at: z.string(),
     booked_at: z.string(),
     meet_link: z.string().nullable(),
+    completed_at: z.string().nullable(),
+    completed_by: z.string().nullable(),
     created_at: z.string(),
   })
   .meta({
@@ -69,6 +71,8 @@ export const interviewBookingResponseSchema = z
       ends_at: '2027-01-01T12:00:00.000Z',
       booked_at: '2026-12-15T00:00:00.000Z',
       meet_link: 'https://meet.google.com/abc-defg-hij',
+      completed_at: '2027-01-01T12:00:00.000Z',
+      completed_by: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
       created_at: '2026-12-15T00:00:00.000Z',
     },
   });
@@ -94,6 +98,7 @@ export const mySlotResponseSchema = z
     candidate_name: z.string().nullable(),
     candidate_email: z.string().nullable(),
     pair_name: z.string().nullable().optional(),
+    interview_completed_at: z.string().nullable(),
   })
   .meta({
     example: {
@@ -107,6 +112,7 @@ export const mySlotResponseSchema = z
       candidate_name: 'João Costa',
       candidate_email: 'joao@example.com',
       pair_name: 'Carlos Mendes',
+      interview_completed_at: '2027-01-20T15:00:00.000Z',
       created_at: '2026-06-22T10:00:00.000Z',
     },
   });
