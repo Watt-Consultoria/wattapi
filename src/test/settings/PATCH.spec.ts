@@ -112,6 +112,38 @@ describe('PATCH /settings', () => {
       });
     });
 
+    test('Setting min_week_hours to 0 disables the weekly goal', async () => {
+      const assessor = await orchestrator.database.seed.createUser({
+        username: 'Assessor PATCH Settings Zero',
+        email: `settings.patch.zero.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+
+      const response = await fetch(BASE_URL, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${assessor.token}`,
+        },
+        body: JSON.stringify({ min_week_hours: 0 }),
+      });
+      const body = (await response.json()) as SettingsBody;
+
+      expect(response.status).toBe(200);
+      expect(body.min_week_hours).toBe(0);
+
+      await fetch(BASE_URL, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${assessor.token}`,
+        },
+        body: JSON.stringify({ min_week_hours: 40 }),
+      });
+    });
+
     test('Updating min_availability_hours', async () => {
       const assessor = await orchestrator.database.seed.createUser({
         username: 'Assessor PATCH Avail Hours',

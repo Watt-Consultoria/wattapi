@@ -161,6 +161,51 @@ describe('POST /selection-process/applications', () => {
       expect(response.status).toBe(409);
     });
 
+    test('Attempting to submit after the registration deadline returns 403', async () => {
+      await orchestrator.database.clear();
+
+      const admin = await orchestrator.database.seed.createUser({
+        username: 'Assessor App Closed Setup',
+        email: `ps.app.closed.setup.${Date.now()}@watt-test.com`,
+        password: '',
+        role: 'assessor',
+        sector: 'institucional',
+      });
+      const now = Date.now();
+      const createRes = await fetch(PROCESSES_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${admin.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'PS Inscrições Encerradas',
+          starts_at: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          ends_at: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          applications_end_at: new Date(now - 60 * 60 * 1000).toISOString(),
+        }),
+      });
+      expect(createRes.status).toBe(201);
+
+      const folderUuid = crypto.randomUUID();
+      const { resumePath, transcriptPath, photoPath } =
+        await orchestrator.database.seed.uploadSelectionProcessFiles(
+          folderUuid,
+        );
+
+      const response = await fetch(BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          makePayload(resumePath, transcriptPath, photoPath),
+        ),
+      });
+
+      expect(response.status).toBe(403);
+
+      await orchestrator.database.clear();
+    });
+
     test('Attempting to submit with a file not in storage', async () => {
       const admin = await orchestrator.database.seed.createUser({
         username: 'Assessor App NoFile Setup',

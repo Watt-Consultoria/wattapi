@@ -20,22 +20,51 @@ const editalUrlSchema = z
   .url()
   .regex(/^https?:\/\//i, 'edital_url must be an http(s) URL');
 
+export const APPLICATIONS_END_AT_RANGE_MESSAGE =
+  'applications_end_at must be after starts_at and not after ends_at';
+
+/** Whether a registration deadline fits inside the process period. */
+export function isApplicationsEndWithinProcess(
+  applicationsEndAt: string,
+  startsAt: string,
+  endsAt: string,
+): boolean {
+  const deadline = new Date(applicationsEndAt);
+  return deadline > new Date(startsAt) && deadline <= new Date(endsAt);
+}
+
 export const createProcessSchema = z
   .object({
     title: z.string().min(1),
     starts_at: z.string().datetime({ offset: true }),
     ends_at: z.string().datetime({ offset: true }),
+    // Registration deadline; omitted means applications stay open until ends_at.
+    applications_end_at: z.string().datetime({ offset: true }).optional(),
     edital_url: editalUrlSchema.optional(),
   })
   .refine((d) => new Date(d.ends_at) > new Date(d.starts_at), {
     message: 'ends_at must be after starts_at',
     path: ['ends_at'],
   })
+  .refine(
+    (d) =>
+      d.applications_end_at === undefined ||
+      isApplicationsEndWithinProcess(
+        d.applications_end_at,
+        d.starts_at,
+        d.ends_at,
+      ),
+    {
+      message: APPLICATIONS_END_AT_RANGE_MESSAGE,
+      path: ['applications_end_at'],
+    },
+  )
   .meta({
     example: {
       title: 'Processo Seletivo 2026.1',
       starts_at: '2026-03-01T00:00:00Z',
       ends_at: '2026-04-01T00:00:00Z',
+      applications_end_at: '2026-03-15T23:59:59Z',
       edital_url: 'https://drive.google.com/file/d/abc123/view',
     },
   });
@@ -47,6 +76,12 @@ export const updateProcessSchema = z
     title: z.string().min(1).optional(),
     starts_at: z.string().datetime({ offset: true }).optional(),
     ends_at: z.string().datetime({ offset: true }).optional(),
+    // null removes the deadline (applications open until ends_at)
+    applications_end_at: z
+      .string()
+      .datetime({ offset: true })
+      .nullable()
+      .optional(),
     // null removes the link
     edital_url: editalUrlSchema.nullable().optional(),
   })
@@ -305,6 +340,7 @@ export interface SelectionProcessRow {
   title: string;
   starts_at: Date;
   ends_at: Date;
+  applications_end_at: Date | null;
   edital_url: string | null;
   created_at: Date;
 }

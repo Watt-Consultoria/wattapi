@@ -46,6 +46,10 @@ import type {
   InterviewEvaluationRow,
   SendEmailToCandidatesDto,
 } from './dto/selection-process.dto';
+import {
+  APPLICATIONS_END_AT_RANGE_MESSAGE,
+  isApplicationsEndWithinProcess,
+} from './dto/selection-process.dto';
 import type { SelectionProcessResponse } from './dto/selection-process.response.dto';
 import type {
   ApplicationResponse,
@@ -105,10 +109,17 @@ export class SelectionProcessService {
     }
 
     const { rows } = await this.db.query<SelectionProcessRow>(
-      `INSERT INTO selection_processes (title, starts_at, ends_at, edital_url)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO selection_processes
+         (title, starts_at, ends_at, applications_end_at, edital_url)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [dto.title, dto.starts_at, dto.ends_at, dto.edital_url ?? null],
+      [
+        dto.title,
+        dto.starts_at,
+        dto.ends_at,
+        dto.applications_end_at ?? null,
+        dto.edital_url ?? null,
+      ],
     );
     return this.toProcessResponse(rows[0]);
   }
@@ -149,6 +160,21 @@ export class SelectionProcessService {
       throw new BadRequestException('ends_at must be after starts_at');
     }
 
+    const mergedApplicationsEndAt =
+      dto.applications_end_at !== undefined
+        ? dto.applications_end_at
+        : (current[0].applications_end_at?.toISOString() ?? null);
+    if (
+      mergedApplicationsEndAt !== null &&
+      !isApplicationsEndWithinProcess(
+        mergedApplicationsEndAt,
+        merged.starts_at,
+        merged.ends_at,
+      )
+    ) {
+      throw new BadRequestException(APPLICATIONS_END_AT_RANGE_MESSAGE);
+    }
+
     const { rows: overlap } = await this.db.query<{ id: string }>(
       `SELECT id FROM selection_processes
        WHERE id <> $1
@@ -176,6 +202,10 @@ export class SelectionProcessService {
     if (dto.ends_at !== undefined) {
       sets.push(`ends_at = $${idx++}`);
       params.push(dto.ends_at);
+    }
+    if (dto.applications_end_at !== undefined) {
+      sets.push(`applications_end_at = $${idx++}`);
+      params.push(dto.applications_end_at);
     }
     if (dto.edital_url !== undefined) {
       sets.push(`edital_url = $${idx++}`);
@@ -343,6 +373,11 @@ export class SelectionProcessService {
     const activeProcess = await this.findActive();
     if (!activeProcess) {
       throw new NotFoundException('No active selection process found');
+    }
+    if (!this.areApplicationsOpen(activeProcess)) {
+      throw new ForbiddenException(
+        'Applications for this selection process are closed',
+      );
     }
 
     await this.validateFileExists(dto.resume_path, 'Currículo');
@@ -1338,9 +1373,21 @@ export class SelectionProcessService {
       title: row.title,
       starts_at: row.starts_at.toISOString(),
       ends_at: row.ends_at.toISOString(),
+      applications_end_at: row.applications_end_at?.toISOString() ?? null,
+      applications_open: this.areApplicationsOpen(row),
       edital_url: row.edital_url,
       created_at: row.created_at.toISOString(),
     };
+  }
+
+  /**
+   * Open while the process is running and its registration deadline (if any)
+   * hasn't passed.
+   */
+  private areApplicationsOpen(row: SelectionProcessRow): boolean {
+    const now = new Date();
+    if (now < row.starts_at || now > row.ends_at) return false;
+    return row.applications_end_at === null || now <= row.applications_end_at;
   }
 
   private toStageResponse(row: StageRow): StageResponse {
