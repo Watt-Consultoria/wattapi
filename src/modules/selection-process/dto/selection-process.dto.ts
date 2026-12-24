@@ -153,7 +153,7 @@ export class UpdateApplicationStatusDto extends createZodDto(
   updateApplicationStatusSchema,
 ) {}
 
-const UUID_REGEX =
+export const UUID_REGEX =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/i;
 
 export const createStageSchema = z
@@ -259,6 +259,14 @@ export const sendMeetLinkSchema = z
   });
 
 export class SendMeetLinkDto extends createZodDto(sendMeetLinkSchema) {}
+
+export const updateInterviewCompletionSchema = z
+  .object({ completed: z.boolean() })
+  .meta({ example: { completed: true } });
+
+export class UpdateInterviewCompletionDto extends createZodDto(
+  updateInterviewCompletionSchema,
+) {}
 
 const scoreField = z.number().int().min(1).max(5);
 
@@ -407,6 +415,8 @@ export interface InterviewBookingRow {
   ends_at: Date;
   booked_at: Date;
   meet_link: string | null;
+  completed_at: Date | null;
+  completed_by: string | null;
   created_at: Date;
 }
 

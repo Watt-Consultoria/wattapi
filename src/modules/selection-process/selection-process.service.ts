@@ -39,6 +39,7 @@ import type {
   BookInterviewSlotDto,
   SendInterviewLinksDto,
   SendMeetLinkDto,
+  UpdateInterviewCompletionDto,
   CreateInterviewEvaluationDto,
   InterviewSlotRow,
   InterviewBookingRow,
@@ -46,6 +47,7 @@ import type {
   InterviewEvaluationRow,
   SendEmailToCandidatesDto,
 } from './dto/selection-process.dto';
+import { UUID_REGEX } from './dto/selection-process.dto';
 import {
   APPLICATIONS_END_AT_RANGE_MESSAGE,
   isApplicationsEndWithinProcess,
@@ -782,8 +784,6 @@ export class SelectionProcessService {
     slotId: string,
     consultantId: string,
   ): Promise<void> {
-    const UUID_REGEX =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!UUID_REGEX.test(slotId)) {
       throw new NotFoundException(`Slot ${slotId} not found`);
     }
@@ -1006,6 +1006,7 @@ export class SelectionProcessService {
       candidate_name: string | null;
       candidate_email: string | null;
       pair_name: string | null;
+      interview_completed_at: Date | null;
     };
 
     let rows: SlotJoinRow[];
@@ -1014,6 +1015,7 @@ export class SelectionProcessService {
       const result = await this.db.query<SlotJoinRow>(
         `SELECT s.*, u.name AS consultant_name,
                 c.name AS candidate_name, c.email AS candidate_email,
+                b.completed_at AS interview_completed_at,
                 NULL::text AS pair_name
          FROM psel_interview_slots s
          JOIN users u ON s.consultant_id = u.id
@@ -1028,6 +1030,7 @@ export class SelectionProcessService {
                     u.name AS consultant_name,
                     c.name AS candidate_name, 
                     c.email AS candidate_email,
+                    b.completed_at AS interview_completed_at,
                     (SELECT u2.name
                       FROM psel_interview_slots s2
                       JOIN users u2 ON u2.id = s2.consultant_id
@@ -1187,6 +1190,47 @@ export class SelectionProcessService {
         }),
       });
     }
+
+    return this.toInterviewBookingResponse(updated[0]);
+  }
+
+  async updateInterviewCompletion(
+    bookingId: string,
+    dto: UpdateInterviewCompletionDto,
+    consultantId: string,
+  ): Promise<InterviewBookingResponse> {
+    if (!UUID_REGEX.test(bookingId)) {
+      throw new NotFoundException(`Booking ${bookingId} not found`);
+    }
+
+    const { rows: bookingRows } = await this.db.query<InterviewBookingRow>(
+      `SELECT * FROM psel_interview_bookings WHERE id = $1`,
+      [bookingId],
+    );
+    if (bookingRows.length === 0) {
+      throw new NotFoundException(`Booking ${bookingId} not found`);
+    }
+
+    await this.assertConsultantLinked(bookingId, consultantId);
+
+    if (dto.completed && new Date() < bookingRows[0].starts_at) {
+      throw new BadRequestException(
+        'Interview can only be marked as completed after it has started',
+      );
+    }
+
+    // When both interviewers confirm, the first confirmation is kept
+    const { rows: updated } = await this.db.query<InterviewBookingRow>(
+      dto.completed
+        ? `UPDATE psel_interview_bookings
+           SET completed_by = CASE WHEN completed_at IS NULL THEN $2 ELSE completed_by END,
+               completed_at = COALESCE(completed_at, NOW())
+           WHERE id = $1 RETURNING *`
+        : `UPDATE psel_interview_bookings
+           SET completed_at = NULL, completed_by = NULL
+           WHERE id = $1 RETURNING *`,
+      dto.completed ? [bookingId, consultantId] : [bookingId],
+    );
 
     return this.toInterviewBookingResponse(updated[0]);
   }
@@ -1425,6 +1469,8 @@ export class SelectionProcessService {
       ends_at: row.ends_at.toISOString(),
       booked_at: row.booked_at.toISOString(),
       meet_link: row.meet_link,
+      completed_at: row.completed_at?.toISOString() ?? null,
+      completed_by: row.completed_by,
       created_at: row.created_at.toISOString(),
     };
   }
@@ -1465,6 +1511,7 @@ export class SelectionProcessService {
       candidate_name: string | null;
       candidate_email: string | null;
       pair_name: string | null;
+      interview_completed_at: Date | null;
     },
     isSuperuser: boolean,
   ): MySlotResponse {
@@ -1479,6 +1526,7 @@ export class SelectionProcessService {
       candidate_name: row.candidate_name,
       candidate_email: row.candidate_email,
       consultant_name: row.consultant_name ?? undefined,
+      interview_completed_at: row.interview_completed_at?.toISOString() ?? null,
     };
     if (!isSuperuser) {
       base.pair_name = row.pair_name;

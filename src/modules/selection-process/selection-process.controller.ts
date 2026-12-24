@@ -31,6 +31,7 @@ import {
   BookInterviewSlotDto,
   SendInterviewLinksDto,
   SendMeetLinkDto,
+  UpdateInterviewCompletionDto,
   CreateInterviewEvaluationDto,
   SendEmailToCandidatesDto,
 } from './dto/selection-process.dto';
@@ -163,6 +164,21 @@ export class SelectionProcessController {
     @Req() req: AuthRequest,
   ): Promise<InterviewBookingResponse> {
     return this.service.sendMeetLink(body, req.jwtData.sub);
+  }
+
+  @Patch('interviews/:bookingId/completion')
+  @RoutePolicy({ access: ANY_AUTH })
+  @ApiResponse({ status: 200, type: InterviewBookingResponseDto })
+  updateInterviewCompletion(
+    @Param('bookingId') bookingId: string,
+    @Body() body: UpdateInterviewCompletionDto,
+    @Req() req: AuthRequest,
+  ): Promise<InterviewBookingResponse> {
+    return this.service.updateInterviewCompletion(
+      bookingId,
+      body,
+      req.jwtData.sub,
+    );
   }
 
   @Post('interviews/:bookingId/evaluation')
